@@ -2,6 +2,42 @@
 
 All changes to the Portfolio Builder, newest first. Live site: https://personal-investment-plan.netlify.app (deploys automatically from `main`).
 
+## 2026-12-01 – Payout phase in depth, withdrawal planner, subsidy split in the charts
+
+**Government subsidy split, now visible everywhere**
+- The composition chart, the money journey and their PowerPoint versions show the base allowance (adults) and the child bonus (children) in separate colours.
+- The subsidy figure always shows "Erwachsene … · Kinder …" when there is an AVD, and the line "Förderung je Person" appears for every client with an AVD, not only with children.
+- The product table shows the child bonus under the subsidy.
+
+**AVD payout plan as in the product rules** (Supermontag DB-NO4: payout plan until at least 85, amount set at the start and recalculated every 3 years, remaining capital paid out at the end)
+- The monthly amount is set with a **calculation rate** (default 4 %, editable) and recalculated every 3 years from the capital then left.
+- The capital keeps earning the **return of the displayed scenario** (AVD neutral 7 %), or an own value.
+  - If it earns more than the calculation rate, the payout rises at each recalculation, e.g. 1,040 € → 1,917 € a month.
+  - If it earns less, the payout falls.
+- **Remaining capital for heirs:** the payout line is now the inheritable remaining capital.
+  - Figures show what heirs would receive on death at 70, 75 and 80.
+  - They also show the remaining capital at the end age, which is paid out then ("Restkapitalabfindung").
+- Key figures: monthly payouts first → last amount, remaining capital at the end age, total paid out including the remainder.
+
+**Lifelong pension** as a second payout form
+- A level pension for life from a pension factor (default 30 € per month per 10,000 € capital).
+- The factor is a marked assumption, editable, to be confirmed by the provider.
+- Nothing is left for heirs; totals are counted until the chosen age.
+
+**Withdrawal planner with remaining-capital calculator** (new left-panel section, preview card, PDF page, PowerPoint slide)
+- Capital from the whole portfolio, the portfolio without AVD (default, because the AVD has its own payout rules), or an own amount.
+- Starting age, monthly withdrawal, yearly increase and the return of the remaining capital are all editable.
+  - The return defaults to the average of the products in the displayed scenario.
+  - The withdrawal can be set automatically so the money lasts exactly until a chosen age.
+- Results:
+  - how long the money lasts (years and months), with a warning if earlier than planned;
+  - remaining capital and withdrawals so far at 70, 75, 80, 85, 90 and 95;
+  - possible monthly withdrawals that last until 85, 90, 95 and 100.
+- Withdrawals at the start of each month, monthly compounding. Verified against hand calculations, e.g. 120,000 € at 1,000 € a month without growth last exactly 10 years.
+
+**Fixes**
+- Texts with the same placeholder twice now fill in both.
+
 ## 2026-11-25 (2) – Switching seamlessly between clients
 
 - **Client selector in the top bar:** every saved client is one click away, also on the phone.

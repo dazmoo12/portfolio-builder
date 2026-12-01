@@ -29,11 +29,23 @@ Languages: DE / EN / PT. The language switch changes interface and document toge
 
 **Assumptions and costs (left panel):** return assumptions per scenario and costs per product are editable: front load (funds 4 %, AVD 1 % on own contributions, both deducted from each payment), Geiger purchase markup, storage fee and buyback discount, and the brokerage account fee (36 € p.a., once per client depot, split across the fund products by payments). Returns are stated after the funds' running costs. Changed values are saved with each portfolio, carry over to new clients, and can be shared as a file.
 
-**Money journey:** saving phase (own contributions, subsidy, growth) and payout phase in one chart, for an AVD (per person) or the whole portfolio. Payout settings in the left panel: payouts from age (65 to 70, default 65), lump sum at payout start (up to 30 %, default 30 %), return in the payout phase (default 4 %), payouts until age 85. Payouts start at the chosen age: a contract ending earlier waits, and contributions of a contract running longer are left out (with a note); the monthly amount is set at the start and recalculated every 3 years, using up the capital by the end age. Amounts before tax, no costs in the payout phase. Shown in the preview, as its own PDF page and PowerPoint slide.
+**Money journey:** saving phase (own contributions, base allowance, child bonus, growth) and payout phase in one chart, for an AVD (per person) or the whole portfolio. Payout forms:
+- **Payout plan until the end age** (AVD product rules):
+  - The amount is set with a calculation rate (default 4 %) and recalculated every 3 years from the capital then left.
+  - The capital earns the scenario's return (or an own value), so payouts rise when it earns more than the calculation rate.
+  - The remaining capital is shown as inheritable, with values for heirs at 70/75/80 and the remainder paid out at the end age.
+- **Lifelong pension:** a level pension from a pension factor (assumption, default 30 € per 10,000 €).
+
+Further settings: payouts from age 65–70 (default 65), lump sum up to 30 %, end age (default 85). Shown in the preview, as its own PDF page and PowerPoint slide.
+
+**Withdrawal planner:** for the portfolio without AVD (default), the whole portfolio or an own amount.
+- Inputs: starting age, monthly withdrawal (or automatic, so the money lasts until a chosen age), yearly increase, return of the remaining capital.
+- Results: how long the money lasts, remaining capital at 70–95, possible monthly withdrawals for 85/90/95/100.
+- Shown in the preview, the PDF and the PowerPoint.
 
 **Children** are assigned individually to the parent receiving their child bonus.
 
-**Government subsidy split:** the subsidy is shown as adults (base allowance incl. starter bonus) and children (child bonus), with one line per adult, in preview, PDF and PowerPoint.
+**Government subsidy split:** the subsidy is shown as adults (base allowance incl. starter bonus) and children (child bonus), in separate colours in the composition chart and the money journey, with one line per adult, in preview, PDF and PowerPoint.
 
 **Saved clients:** every client is saved automatically in the browser as soon as anything is entered (with or without a name). Switch clients with the selector in the top bar or under "Gespeicherte Kunden"; nothing is lost on a switch. Each browser tab keeps its own client, and a notice appears if the same client is changed in another tab. With an open client folder, `portfolio.json` is written automatically after each change. Portfolio files carry the time of their last change, so an older file never overwrites newer work in the browser.
 

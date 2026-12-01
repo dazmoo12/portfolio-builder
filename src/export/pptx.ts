@@ -5,7 +5,9 @@ import PptxGenJS from 'pptxgenjs';
 import type { HouseholdView } from '../charts/household';
 import { costLine } from '../charts/costs';
 import { journeyNotes } from '../ui/JourneyBlock';
-import { subsidyShortText, subsidySplitText, type ViewModel } from '../charts/model';
+import { heirsAt } from '../charts/journey';
+import { ageWithMonths, withdrawalNotes } from '../ui/WithdrawalBlock';
+import { CHILD_BONUS_COLOR, subsidyShortText, subsidySplitText, type ViewModel } from '../charts/model';
 import { SCENARIOS } from '../engine/types';
 import type { Advisor } from '../state';
 import { onColor } from '../templates/themes';
@@ -271,18 +273,20 @@ export async function exportPptx(vm: ViewModel, advisor: Advisor, household?: Ho
     const z = (arr: (number | null)[]) => arr.map((v) => Math.round(v ?? 0));
     const payoutIdx = j.ages.indexOf(j.payoutAge);
     // the stacked area would add the payout start twice: the capital series starts one year later
-    const capital = j.capital.map((v, i) => (i <= payoutIdx ? 0 : Math.round(v ?? 0)));
+    const line = j.form === 'annuity' ? j.paidOut : j.capital;
+    const capital = line.map((v, i) => (i <= payoutIdx ? 0 : Math.round(v ?? 0)));
     s.addChart(
       pptx.ChartType.area,
       [
         { name: t('kpiPaidIn'), labels, values: z(j.own) },
-        { name: t('kpiSubsidy'), labels, values: z(j.subsidy) },
+        { name: t('kpiBaseSubsidy'), labels, values: z(j.subsidy) },
+        { name: t('kpiChildSubsidy'), labels, values: z(j.childSubsidy) },
         { name: t('kpiGains'), labels, values: z(j.growth) },
-        { name: t('remainingCapital'), labels, values: capital },
+        { name: j.form === 'annuity' ? t('paidOutSoFar') : t('remainingCapitalHeirs'), labels, values: capital },
       ],
       {
         x: 0.6, y: 1.45, w: 8.6, h: 4.3, barGrouping: 'stacked',
-        chartColors: ['9DB8D9', hex(c.accent), hex(c.primary), hex(c.accent2)],
+        chartColors: ['9DB8D9', hex(c.accent), hex(CHILD_BONUS_COLOR), hex(c.primary), '5F7391'],
         showLegend: true, legendPos: 'b', legendFontSize: 10, legendColor: hex(c.text),
         valAxisLabelFormatCode: valFmt, valAxisLabelFontSize: 9, catAxisLabelFontSize: 9,
         valAxisLabelColor: hex(c.muted), catAxisLabelColor: hex(c.muted),
@@ -294,22 +298,75 @@ export async function exportPptx(vm: ViewModel, advisor: Advisor, household?: Ho
       [t('kpiYouPay'), fmt.eur(j.totals.paidIn)],
       [`${t('kpiValue')} ${j.payoutAge}`, fmt.eur(j.capitalAtStart)],
       [t('kpiLump'), fmt.eur(j.totals.lumpSum)],
-      [t('kpiMonthlyTotal', { from: String(j.payoutAge), to: String(j.endAge) }), fmt.eur(j.totals.payouts)],
+      [t('kpiMonthlyTotal', { from: String(j.payoutAge), to: String(j.ages[j.ages.length - 1]) }), fmt.eur(j.totals.payouts)],
+      j.form === 'annuity'
+        ? [t('payoutFormAnnuity'), `${fmt.eur(j.steps[0]?.monthly ?? 0)}${t('perMonth')}`]
+        : [t('leftAt', { age: String(j.ages[j.ages.length - 1]) }), fmt.eur(j.totals.left)],
       [t('kpiTotalOut'), fmt.eur(j.totals.total)],
     ];
     facts.forEach(([label, value], i) => {
-      const y = 1.45 + i * 0.62;
+      const y = 1.45 + i * 0.55;
       const last = i === facts.length - 1;
-      s.addShape(pptx.ShapeType.rect, { x: 9.5, y, w: 3.23, h: 0.54, fill: { color: hex(last ? c.primary : c.surface) } });
+      s.addShape(pptx.ShapeType.rect, { x: 9.5, y, w: 3.23, h: 0.48, fill: { color: hex(last ? c.primary : c.surface) } });
       const col = hex(last ? onColor(c.primary) : c.text);
-      s.addText(label, { x: 9.6, y, w: 1.9, h: 0.54, fontFace: B, fontSize: 9, color: col, valign: 'middle' });
-      s.addText(value, { x: 11.3, y, w: 1.35, h: 0.54, fontFace: H, fontSize: 12, bold: true, color: col, align: 'right', valign: 'middle' });
+      s.addText(label, { x: 9.6, y, w: 1.9, h: 0.48, fontFace: B, fontSize: 9, color: col, valign: 'middle' });
+      s.addText(value, { x: 11.3, y, w: 1.35, h: 0.48, fontFace: H, fontSize: 12, bold: true, color: col, align: 'right', valign: 'middle' });
     });
     s.addText(
       j.steps.map((st) => `${t('ageAt')} ${st.age}: ${fmt.eur(st.monthly)}${t('perMonth')}`).join('\n'),
       { x: 9.5, y: 4.65, w: 3.23, h: 1.15, fontFace: B, fontSize: 9, color: hex(c.text), valign: 'top' },
     );
-    s.addText(`${journeyNotes(vm, j).join(' ')} ${t('disclaimer')}`, { x: 0.6, y: 5.95, w: 12.13, h: 0.8, fontFace: B, fontSize: 7, color: hex(c.muted), valign: 'top' });
+    const heirs = heirsAt(j);
+    const heirsLine = heirs.length ? `${t('heirsTitle')}: ${heirs.map((h) => `${t('ageAt')} ${h.age}: ${fmt.eur(h.value)}`).join(' · ')} · ${t('ageAt')} ${j.ages[j.ages.length - 1]}: ${fmt.eur(j.totals.left)}. ` : '';
+    s.addText(`${heirsLine}${journeyNotes(vm, j).join(' ')} ${t('disclaimer')}`, { x: 0.6, y: 5.95, w: 12.13, h: 0.8, fontFace: B, fontSize: 7, color: hex(c.muted), valign: 'top' });
+  }
+
+  // 3c · Withdrawal plan: remaining capital over the years, key figures, remaining-capital table
+  if (vm.withdrawal) {
+    const v = vm.withdrawal;
+    const s = pptx.addSlide({ masterName: 'CONTENT' });
+    title(s, t('secWithdrawal'), t('withdrawalTitle'));
+    const until = Math.min(100, Math.max(v.targetAge, Math.ceil(v.plan.depletedAt ?? v.targetAge)) + 3);
+    const years = v.plan.years.filter((y) => y.age < until);
+    const labels = [String(v.startAge), ...years.map((y) => String(y.age + 1))];
+    s.addChart(
+      pptx.ChartType.area,
+      [{ name: t('remainingCapital'), labels, values: [v.capital, ...years.map((y) => y.end)].map(Math.round) }],
+      {
+        x: 0.6, y: 1.45, w: 7.6, h: 3.9, chartColors: ['5F7391'],
+        showLegend: true, legendPos: 'b', legendFontSize: 10, legendColor: hex(c.text),
+        valAxisLabelFormatCode: valFmt, valAxisLabelFontSize: 9, catAxisLabelFontSize: 9,
+        valAxisLabelColor: hex(c.muted), catAxisLabelColor: hex(c.muted),
+        valGridLine: { color: 'EEF0F3', size: 0.5 }, catAxisLabelFrequency: '5',
+        ...chartFont,
+      },
+    );
+    const lasts = v.plan.depletedAt;
+    const facts: [string, string][] = [
+      [t('startCapital', { age: String(v.startAge) }), fmt.eur(v.capital)],
+      [t('monthlyWithdrawal'), `${fmt.eur(v.monthly)}${t('perMonth')}`],
+      [t('lastsUntil'), lasts === null ? '100+' : ageWithMonths(vm, lasts)],
+      [t('leftAt', { age: String(v.targetAge) }), fmt.eur(v.table.find((x) => x.age === v.targetAge)?.capital ?? 0)],
+      [t('withdrawnUntil', { age: lasts === null ? '100' : String(Math.floor(lasts)) }), fmt.eur(v.plan.totalWithdrawn)],
+    ];
+    facts.forEach(([label, value], i) => {
+      const y = 1.45 + i * 0.5;
+      const last = i === facts.length - 1;
+      s.addShape(pptx.ShapeType.rect, { x: 8.5, y, w: 4.23, h: 0.44, fill: { color: hex(last ? c.primary : c.surface) } });
+      const col = hex(last ? onColor(c.primary) : c.text);
+      s.addText(label, { x: 8.6, y, w: 2.4, h: 0.44, fontFace: B, fontSize: 9, color: col, valign: 'middle' });
+      s.addText(value, { x: 10.9, y, w: 1.75, h: 0.44, fontFace: H, fontSize: 12, bold: true, color: col, align: 'right', valign: 'middle' });
+    });
+    const head = (cells: string[]) => cells.map((text) => ({ text, options: { bold: true, color: hex(onColor(c.primary)), fill: { color: hex(c.primary) } } }));
+    s.addTable(
+      [head([t('ageAt'), t('remainingCapital'), t('withdrawnSoFar')]), ...v.table.map((r) => [{ text: String(r.age) }, { text: fmt.eur(r.capital) }, { text: fmt.eur(r.withdrawn) }])],
+      { x: 8.5, y: 4.05, w: 4.23, colW: [0.8, 1.7, 1.73], fontFace: B, fontSize: 8, color: hex(c.text), border: { type: 'solid', color: 'E3E7EC', pt: 0.5 }, rowH: 0.2 },
+    );
+    s.addText(
+      `${t('possibleMonthly')}: ${v.sustainable.map((r) => `${t('lastsUntilAge')} ${r.age}: ${fmt.eur(r.monthly)}`).join(' · ')}`,
+      { x: 0.6, y: 5.45, w: 7.6, h: 0.4, fontFace: B, fontSize: 10, color: hex(c.text) },
+    );
+    s.addText(`${withdrawalNotes(vm, v).join(' ')} ${t('disclaimer')}`, { x: 0.6, y: 5.95, w: 12.13, h: 0.8, fontFace: B, fontSize: 7, color: hex(c.muted), valign: 'top' });
   }
 
   // 4 · Scenarios: lines over time + bars at selected year
@@ -363,12 +420,17 @@ export async function exportPptx(vm: ViewModel, advisor: Advisor, household?: Ho
       pptx.ChartType.bar,
       [
         { name: t('kpiPaidIn'), labels, values: rev.map((p) => Math.round(p.paidIn)) },
-        { name: t('kpiSubsidy'), labels, values: rev.map((p) => Math.round(p.subsidy)) },
+        ...(vm.hasAvd
+          ? [
+              { name: t('kpiBaseSubsidy'), labels, values: rev.map((p) => Math.round(p.subsidy - p.childSubsidy)) },
+              { name: t('kpiChildSubsidy'), labels, values: rev.map((p) => Math.round(p.childSubsidy)) },
+            ]
+          : []),
         { name: t('kpiGains'), labels, values: rev.map((p) => Math.round(p.gains)) },
       ],
       {
         x: 0.6, y: 1.5, w: 6.4, h: 4.6, barDir: 'bar', barGrouping: 'stacked',
-        chartColors: ['9DB8D9', hex(c.accent), hex(c.primary)],
+        chartColors: vm.hasAvd ? ['9DB8D9', hex(c.accent), hex(CHILD_BONUS_COLOR), hex(c.primary)] : ['9DB8D9', hex(c.primary)],
         showLegend: true, legendPos: 'b', legendFontSize: 11, legendColor: hex(c.text),
         // values are listed in the table next to the chart, so the value axis stays hidden
         valAxisHidden: true, valGridLine: { style: 'none' }, catAxisLabelFontSize: 10, catAxisLabelColor: hex(c.text),

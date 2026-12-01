@@ -13,9 +13,34 @@ interface Props {
 
 const pct = (v: number) => Math.round(v * 1000) / 10;
 
+function PctField({ label, value, onChange, min, max, step = 0.5, title }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; title?: string }) {
+  return (
+    <label className="field" title={title}>
+      <span>{label}</span>
+      <div className="input-wrap">
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={pct(value)}
+          onChange={(e) => {
+            let v = Number(e.target.value);
+            if (min !== undefined) v = Math.max(min, v);
+            if (max !== undefined) v = Math.min(max, v);
+            onChange(v / 100);
+          }}
+        />
+        <em>%</em>
+      </div>
+    </label>
+  );
+}
+
 export function JourneySection({ t, journey, avds, onChange }: Props) {
   const set = (p: Partial<JourneyOutput>) => onChange({ ...journey, ...p });
   const target = journey.target === JOURNEY_PORTFOLIO || avds.some((a) => a.uid === journey.target) ? journey.target : avds[0]?.uid ?? JOURNEY_PORTFOLIO;
+  const plan = journey.form !== 'annuity';
   return (
     <Section title={t('secJourney')} defaultOpen={false}>
       <label className="field">
@@ -29,29 +54,13 @@ export function JourneySection({ t, journey, avds, onChange }: Props) {
           <option value={JOURNEY_PORTFOLIO}>{t('journeyPortfolio')}</option>
         </select>
       </label>
-      <div className="row2">
-        <label className="field">
-          <span>{t('lumpSum')}</span>
-          <div className="input-wrap">
-            <input
-              type="number"
-              min={0}
-              max={30}
-              step={5}
-              value={pct(journey.lumpSum)}
-              onChange={(e) => set({ lumpSum: Math.min(30, Math.max(0, Number(e.target.value))) / 100 })}
-            />
-            <em>%</em>
-          </div>
-        </label>
-        <label className="field">
-          <span>{t('payoutReturn')}</span>
-          <div className="input-wrap">
-            <input type="number" step={0.5} value={pct(journey.payoutReturn)} onChange={(e) => set({ payoutReturn: Number(e.target.value) / 100 })} />
-            <em>%</em>
-          </div>
-        </label>
-      </div>
+      <label className="field">
+        <span>{t('payoutForm')}</span>
+        <select value={journey.form} onChange={(e) => set({ form: e.target.value as JourneyOutput['form'] })}>
+          <option value="plan">{t('payoutFormPlan')}</option>
+          <option value="annuity">{t('payoutFormAnnuity')}</option>
+        </select>
+      </label>
       <div className="row2">
         <label className="field">
           <span>{t('payoutStartAge')}</span>
@@ -64,7 +73,7 @@ export function JourneySection({ t, journey, avds, onChange }: Props) {
           />
         </label>
         <label className="field">
-          <span>{t('payoutEndAge')}</span>
+          <span>{plan ? t('payoutEndAge') : t('payoutCountUntil')}</span>
           <input
             type="number"
             min={70}
@@ -74,7 +83,48 @@ export function JourneySection({ t, journey, avds, onChange }: Props) {
           />
         </label>
       </div>
-      <p className="hint">{t('recalcNote')}</p>
+      <PctField label={t('lumpSum')} value={journey.lumpSum} min={0} max={30} step={5} onChange={(lumpSum) => set({ lumpSum })} />
+
+      {plan ? (
+        <>
+          <div className="row2">
+            <PctField label={t('calcRate')} title={t('calcRateHint')} value={journey.calcRate} min={0} max={10} onChange={(calcRate) => set({ calcRate })} />
+            {journey.payoutReturn !== null ? (
+              <PctField label={t('payoutReturn')} value={journey.payoutReturn} min={-5} max={15} onChange={(payoutReturn) => set({ payoutReturn })} />
+            ) : (
+              <div className="field">
+                <span>{t('payoutReturn')}</span>
+                <div className="input-wrap readonly">
+                  <input disabled value={t('asSaving')} />
+                </div>
+              </div>
+            )}
+          </div>
+          <label className="toggle">
+            <input type="checkbox" checked={journey.payoutReturn === null} onChange={(e) => set({ payoutReturn: e.target.checked ? null : 0.04 })} />
+            <span>{t('payoutReturnAsSaving')}</span>
+          </label>
+          <p className="hint">{t('calcRateHint')}</p>
+        </>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t('pensionFactor')}</span>
+            <div className="input-wrap">
+              <input
+                type="number"
+                min={1}
+                max={100}
+                step={0.5}
+                value={journey.pensionFactor}
+                onChange={(e) => set({ pensionFactor: Math.max(0, Number(e.target.value)) })}
+              />
+              <em>€</em>
+            </div>
+          </label>
+          <p className="hint">{t('pensionFactorHint')}</p>
+        </>
+      )}
     </Section>
   );
 }

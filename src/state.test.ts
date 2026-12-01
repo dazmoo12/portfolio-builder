@@ -109,3 +109,18 @@ describe('portfolio file against the browser copy', () => {
     expect(newerCopy(defaultState()).pick).toBe('file');
   });
 });
+
+describe('money journey settings from before the calculation rate', () => {
+  it('keeps 4 % as calculation rate and lets the capital earn the scenario return', () => {
+    const d = defaultState();
+    const old = { ...d, output: { ...d.output, journey: { target: 'auto', lumpSum: 0.3, payoutReturn: 0.04, endAge: 85, payoutAge: 65 } } };
+    const j = migrateState(old)!.output.journey;
+    expect(j).toMatchObject({ calcRate: 0.04, payoutReturn: null, form: 'plan', pensionFactor: 30 });
+  });
+
+  it('keeps an own payout return as both', () => {
+    const d = defaultState();
+    const old = { ...d, output: { ...d.output, journey: { target: 'auto', lumpSum: 0.3, payoutReturn: 0.03, endAge: 85, payoutAge: 65 } } };
+    expect(migrateState(old)!.output.journey).toMatchObject({ calcRate: 0.03, payoutReturn: 0.03 });
+  });
+});

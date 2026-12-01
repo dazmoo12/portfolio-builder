@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chart } from '../charts/Chart';
 import type { HouseholdView } from '../charts/household';
 import { useNarrow } from './useNarrow';
+import { WithdrawalBlock } from './WithdrawalBlock';
 import { subsidyShortText, subsidySplitText, type ViewModel } from '../charts/model';
 import type { Lang } from '../engine/types';
 import { allocationOption, compositionOption, developmentOption, scenarioOption } from '../charts/options';
@@ -177,6 +178,13 @@ export function Preview({ vm, ui, uiLang, warnings, household, onYear, onToggleP
         </div>
       )}
 
+      {vm.withdrawal && (
+        <div className="card">
+          <h2>{t('withdrawalTitle')}</h2>
+          <WithdrawalBlock vm={vm} v={vm.withdrawal} />
+        </div>
+      )}
+
       {(charts.allocation || charts.scenarios) && (
         <div className={charts.allocation && charts.scenarios ? 'grid2' : ''}>
           {charts.allocation && (
@@ -234,7 +242,14 @@ export function Preview({ vm, ui, uiLang, warnings, household, onYear, onToggleP
                 <td>{fmt.eur(p.monthly)}</td>
                 <td>{fmt.eur(p.oneOff)}</td>
                 <td>{fmt.eur(p.paidIn)}</td>
-                <td>{fmt.eur(p.subsidy)}</td>
+                <td>
+                  {fmt.eur(p.subsidy)}
+                  {p.childSubsidy > 0 && (
+                    <span className="small muted block">
+                      {t('subsidyKids')} {fmt.eur(p.childSubsidy)}
+                    </span>
+                  )}
+                </td>
                 <td>{fmt.eur(p.gains)}</td>
                 <td>{fmt.eur(p.fees)}</td>
                 <td>

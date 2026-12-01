@@ -397,7 +397,9 @@ input.budget-label { border: 1px solid var(--ui-line); border-radius: 6px; paddi
 .journey { display: flex; flex-direction: column; gap: 10px; }
 .journey-meta { font-size: 12px; color: var(--t-muted); }
 .journey-meta b { color: var(--t-text); }
-.journey-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.journey-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.journey.print .journey-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.journey-heirs { margin: 0; font-size: 12px; }
 .journey-kpis > div { border: 1px solid #e3e7ec; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .journey-kpis span { font-size: 11px; color: var(--t-muted); }
 .journey-kpis strong { font-family: var(--t-font-heading); font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -407,7 +409,7 @@ input.budget-label { border: 1px solid var(--ui-line); border-radius: 6px; paddi
 .journey-note { font-size: 11px; color: var(--t-muted); margin: 0; line-height: 1.5; }
 .journey.print .journey-kpis strong { font-size: 15px; }
 .journey.print .journey-kpis > div { padding: 2.5mm 3mm; }
-@media (max-width: 960px) { .journey:not(.print) .journey-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .journey:not(.print) .journey-kpis { grid-template-columns: 1fr 1fr; } .journey:not(.print) .journey-kpis .hero { grid-column: 1 / -1; } }
 
 /* saved clients */
 .clients { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
@@ -418,3 +420,10 @@ input.budget-label { border: 1px solid var(--ui-line); border-radius: 6px; paddi
 .clients li span { font-size: 11px; color: var(--ui-muted); }
 .clients-search { width: 100%; }
 .btn.small { padding: 3px 8px; font-size: 12px; }
+
+/* withdrawal planner */
+.withdrawal { display: flex; flex-direction: column; gap: 12px; }
+.withdrawal-tables { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+.journey-kpis .warn { border-color: #b3261e; }
+.journey-kpis .warn strong { color: #b3261e; }
+@media (max-width: 600px) { .withdrawal-tables { grid-template-columns: 1fr; } }

@@ -17,18 +17,53 @@ export interface Advisor {
   email: string;
 }
 
-export type ChartId = 'development' | 'allocation' | 'scenarios' | 'composition' | 'journey';
+export type ChartId = 'development' | 'allocation' | 'scenarios' | 'composition' | 'journey' | 'withdrawal';
 
 /** Money journey: which money and the payout-phase settings. */
 export interface JourneyOutput {
   /** Uid of an AVD position, 'portfolio' for all shown products, 'auto' for the first AVD. */
   target: string;
   lumpSum: number;
-  payoutReturn: number;
+  /** Return of the remaining capital in the payout phase; null = the saving phase's return in the displayed scenario. */
+  payoutReturn: number | null;
+  /** Calculation rate for setting the payout amount (payout plan). */
+  calcRate: number;
   endAge: number;
   /** Planned start of payouts, 65 to 70. */
   payoutAge: number;
+  /** Payout plan until the end age, or lifelong pension. */
+  form: 'plan' | 'annuity';
+  /** Lifelong pension: € per month per 10,000 € capital (assumption, to be confirmed). */
+  pensionFactor: number;
 }
+
+/** Withdrawal planner for the invested capital (whole portfolio). */
+export interface WithdrawalSettings {
+  /** Which money: the shown products, the shown products without AVD, or an own amount. */
+  source: 'portfolio' | 'noAvd' | 'custom';
+  /** Own starting capital (source 'custom'). */
+  capital: number;
+  startAge: number;
+  /** Monthly withdrawal in the first year; null = the amount that lasts until targetAge. */
+  monthly: number | null;
+  /** Age the money should last until (and the age the remaining-capital figures focus on). */
+  targetAge: number;
+  /** Return of the remaining capital; null = average return of the money in the displayed scenario. */
+  growth: number | null;
+  /** Yearly increase of the withdrawal. */
+  increase: number;
+}
+
+export const defaultWithdrawal = (): WithdrawalSettings => ({
+  // the AVD has its own payout rules (money journey); the rest of the portfolio is withdrawn freely
+  source: 'noAvd',
+  capital: 100000,
+  startAge: 65,
+  monthly: null,
+  targetAge: 90,
+  growth: null,
+  increase: 0,
+});
 
 /** What the client output (preview, PDF, PPTX) shows – kept simple for print. */
 export interface OutputSettings {
@@ -44,11 +79,11 @@ export interface OutputSettings {
 }
 
 export const defaultOutput = (): OutputSettings => ({
-  charts: { development: true, allocation: true, scenarios: false, composition: true, journey: true },
+  charts: { development: true, allocation: true, scenarios: false, composition: true, journey: true, withdrawal: true },
   scenario: 'neutral',
   showRange: false,
   allocationStyle: 'donut',
-  journey: { target: 'auto', lumpSum: 0.3, payoutReturn: 0.04, endAge: 85, payoutAge: 65 },
+  journey: { target: 'auto', lumpSum: 0.3, payoutReturn: null, calcRate: 0.04, endAge: 85, payoutAge: 65, form: 'plan', pensionFactor: 30 },
   hidden: [],
 });
 
@@ -67,6 +102,7 @@ export interface AppState {
   advisor: Advisor;
   /** Editable returns and costs; saved with the portfolio so it always shows the same numbers. */
   assumptions: Assumptions;
+  withdrawal: WithdrawalSettings;
   output: OutputSettings;
   uiLang: Lang;
   reportLang: Lang;
@@ -112,6 +148,7 @@ export function defaultState(): AppState {
     includeHousehold: true,
     advisor: defaultAdvisor() ?? { name: 'Max Mustermann', office: 'Vermögensberatung Musterstadt', phone: '+49 30 000000', email: 'max.mustermann@example.com' },
     assumptions: defaultAssumptions(),
+    withdrawal: defaultWithdrawal(),
     output: defaultOutput(),
     uiLang: 'de',
     reportLang: 'de',
@@ -186,6 +223,14 @@ function migrateInput(input: PortfolioInput): PortfolioInput {
   return syncTimeline({ ...input, client, positions });
 }
 
+/** Before the calculation rate existed, payouts used one fixed return (default 4 %) for both. */
+function migrateJourney(j: Partial<JourneyOutput> | undefined): JourneyOutput {
+  const d = defaultOutput().journey;
+  if (!j) return d;
+  const old = j.calcRate === undefined;
+  return { ...d, ...j, ...(old ? { calcRate: j.payoutReturn ?? d.calcRate, payoutReturn: j.payoutReturn === 0.04 ? null : j.payoutReturn ?? null } : {}) };
+}
+
 /** Accepts saved states/files from older prototype versions by filling in missing fields. */
 export function migrateState(raw: unknown): AppState | null {
   const s = raw as Partial<AppState>;
@@ -204,9 +249,10 @@ export function migrateState(raw: unknown): AppState | null {
       ...defaultOutput(),
       ...s.output,
       charts: { ...defaultOutput().charts, ...s.output?.charts },
-      journey: { ...defaultOutput().journey, ...s.output?.journey },
+      journey: migrateJourney(s.output?.journey),
     },
     assumptions: s.assumptions ?? defaultAssumptions(),
+    withdrawal: { ...defaultWithdrawal(), ...s.withdrawal },
   } as AppState;
 }
 

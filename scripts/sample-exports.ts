@@ -35,8 +35,8 @@ for (const [lang, ti] of cases) {
       : s.output;
   const en = lang === 'en';
   const vm = en
-    ? buildViewModel(couple.input, project(couple.input, catalog), builtInThemes[ti], lang, s.yearIndex, false, { ...output, hidden: [goldUid] })
-    : buildViewModel(s.input, projection, builtInThemes[ti], lang, s.yearIndex, false, output);
+    ? buildViewModel(couple.input, project(couple.input, catalog), builtInThemes[ti], lang, s.yearIndex, false, { ...output, hidden: [goldUid] }, s.withdrawal)
+    : buildViewModel(s.input, projection, builtInThemes[ti], lang, s.yearIndex, false, output, s.withdrawal);
   const blob = await exportPptx(vm, s.advisor, buildHouseholdView(s, vm));
   writeFileSync(pptxFileName(vm), Buffer.from(await blob.arrayBuffer()));
   console.log('written', lang, builtInThemes[ti].name);

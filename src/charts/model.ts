@@ -5,7 +5,8 @@ import { adultOwner, ageAtStart, ageToday, clientPeople, validBirthDate } from '
 import { clientDisplayName, gains, positionTiming, toReal } from '../engine/projection';
 import { SCENARIOS, type Lang, type PortfolioInput, type PositionProjection, type Product, type Projection, type ScenarioKey, type YearPoint } from '../engine/types';
 import { makeFormat, makeT, type Format, type T } from '../i18n';
-import type { OutputSettings } from '../state';
+import type { OutputSettings, WithdrawalSettings } from '../state';
+import { buildWithdrawal, type WithdrawalView } from './withdrawal';
 import type { Theme } from '../templates/themes';
 import { buildJourney, type JourneyView } from './journey';
 
@@ -21,6 +22,8 @@ export interface PositionView {
   value: number;
   paidIn: number;
   subsidy: number;
+  /** Part of subsidy that is child bonus. */
+  childSubsidy: number;
   gains: number;
   /** Costs paid so far (front loads, storage, depot fee). */
   fees: number;
@@ -67,9 +70,12 @@ export interface ViewModel {
   hasAvd: boolean;
   /** Saving and payout phase; only built when the chart is switched on. */
   journey?: JourneyView;
+  /** Withdrawal plan for the invested capital; only built when switched on. */
+  withdrawal?: WithdrawalView;
 }
 
 const OVERFLOW_COLOR = '#8C939D';
+export { CHILD_BONUS_COLOR, PAID_IN_COLOR } from './colors';
 
 export function buildViewModel(
   input: PortfolioInput,
@@ -79,6 +85,7 @@ export function buildViewModel(
   yearIndex: number,
   real: boolean,
   output: OutputSettings,
+  withdrawal?: WithdrawalSettings,
 ): ViewModel {
   const t = makeT(lang);
   const fmt = makeFormat(lang);
@@ -126,6 +133,7 @@ export function buildViewModel(
       value: adj(s.netValue, yi),
       paidIn: adj(s.paidIn, yi),
       subsidy: adj(s.subsidy, yi),
+      childSubsidy: adj(s.childSubsidy, yi),
       gains: adj(gains(s), yi),
       fees: adj(s.fees, yi),
     };
@@ -223,20 +231,25 @@ export function buildViewModel(
           wSum > 0 ? rSum / wSum : 0,
         )
       : undefined,
+    withdrawal:
+      output.charts.withdrawal && withdrawal
+        ? buildWithdrawal(input, projection, output, withdrawal, (uid) => !hidden.has(uid))
+        : undefined,
   };
 }
 
 /** "Anna: Grundzulage 9.800 € · Kinderzulage 6.000 €  |  Tom: …"; empty when there is nothing to split. */
 export function subsidySplitText(vm: ViewModel): string {
   const { t, fmt, subsidySplit, kpi } = vm;
-  if (subsidySplit.length === 0 || (kpi.childSubsidy <= 0 && subsidySplit.length < 2)) return '';
+  if (subsidySplit.length === 0) return '';
+  void kpi;
   return subsidySplit
-    .map((s) => `${s.name}: ${t('kpiBaseSubsidy')} ${fmt.eur(s.base)}${s.child > 0 ? ` · ${t('kpiChildSubsidy')} ${fmt.eur(s.child)}` : ''}`)
+    .map((s) => `${s.name}: ${t('kpiBaseSubsidy')} ${fmt.eur(s.base)} · ${t('kpiChildSubsidy')} ${fmt.eur(s.child)}`)
     .join('  |  ');
 }
 
-/** "Erwachsene 9.800 € · Kinder 6.000 €" under the subsidy figure; empty without child bonus. */
+/** "Erwachsene 9.800 € · Kinder 6.000 €" under the subsidy figure; empty without an AVD. */
 export function subsidyShortText(vm: ViewModel): string {
   const { t, fmt, kpi } = vm;
-  return kpi.childSubsidy > 0 ? `${t('subsidyAdults')} ${fmt.eur(kpi.baseSubsidy)} · ${t('subsidyKids')} ${fmt.eur(kpi.childSubsidy)}` : '';
+  return vm.hasAvd ? `${t('subsidyAdults')} ${fmt.eur(kpi.baseSubsidy)} · ${t('subsidyKids')} ${fmt.eur(kpi.childSubsidy)}` : '';
 }

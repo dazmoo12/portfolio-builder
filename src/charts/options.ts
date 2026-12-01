@@ -3,7 +3,7 @@
 
 import type { EChartsOption } from 'echarts';
 import { SCENARIOS, type ScenarioKey } from '../engine/types';
-import type { ViewModel } from './model';
+import { CHILD_BONUS_COLOR, PAID_IN_COLOR, type ViewModel } from './model';
 
 interface Opts {
   animation?: boolean;
@@ -205,8 +205,14 @@ export function compositionOption(vm: ViewModel, o: Opts = {}): EChartsOption {
   const names = vm.positions.map((p) => p.name);
   // own money / state money / market return – same colour logic as the existing offer PDFs
   const parts = [
-    { key: 'kpiPaidIn' as const, color: '#9DB8D9', get: (p: (typeof vm.positions)[0]) => p.paidIn },
-    { key: 'kpiSubsidy' as const, color: c.accent, get: (p: (typeof vm.positions)[0]) => p.subsidy },
+    { key: 'kpiPaidIn' as const, color: PAID_IN_COLOR, get: (p: (typeof vm.positions)[0]) => p.paidIn },
+    // the subsidy split into base allowance (adults) and child bonus (children)
+    ...(vm.hasAvd
+      ? [
+          { key: 'kpiBaseSubsidy' as const, color: c.accent, get: (p: (typeof vm.positions)[0]) => p.subsidy - p.childSubsidy },
+          { key: 'kpiChildSubsidy' as const, color: CHILD_BONUS_COLOR, get: (p: (typeof vm.positions)[0]) => p.childSubsidy },
+        ]
+      : []),
     { key: 'kpiGains' as const, color: c.primary, get: (p: (typeof vm.positions)[0]) => p.gains },
   ];
   return {

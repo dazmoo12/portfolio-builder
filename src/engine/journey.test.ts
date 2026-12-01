@@ -60,4 +60,31 @@ describe('money journey', () => {
     const real = computeJourney(points, 62, 3, settings, (v, i) => v / Math.pow(1.02, i));
     expect(real.capitalAtStart).toBeCloseTo(3000 / Math.pow(1.02, 3));
   });
+
+  // 100,000 € at 65, lump sum 30 % → 70,000 € for payouts
+  const big: YearPoint[] = [0, 1, 2, 3].map((i) => ({ year: 2027 + i, value: i ? 100000 : 0, netValue: i === 3 ? 100000 : 0, paidIn: 0, subsidy: 0, childSubsidy: 0, fees: 0 }));
+
+  it('sets the amount with the calculation rate and raises it when the capital earns more', () => {
+    const j = computeJourney(big, 62, 3, { ...settings, calcRate: 0.04, payoutReturn: 0.07 });
+    // 70,000 · 0.04 / ((1 − 1.04^−20) · 1.04) = 4,952.6 € a year
+    expect(j.steps[0].monthly).toBeCloseTo(4952.6 / 12, 0);
+    for (let k = 1; k < j.steps.length; k++) expect(j.steps[k].monthly).toBeGreaterThan(j.steps[k - 1].monthly);
+    expect(j.totals.left).toBeGreaterThan(0); // paid out at 85, or to the heirs
+    expect(j.totals.total).toBeCloseTo(j.totals.lumpSum + j.totals.payouts + j.totals.left);
+    expect(j.capital.at(-1)).toBeCloseTo(j.totals.left);
+    expect(j.paidOut.at(-1)).toBeCloseTo(j.totals.lumpSum + j.totals.payouts);
+  });
+
+  it('lowers the amount when the capital earns less than the calculation rate', () => {
+    const j = computeJourney(big, 62, 3, { ...settings, calcRate: 0.04, payoutReturn: 0.02 });
+    expect(j.steps.at(-1)!.monthly).toBeLessThan(j.steps[0].monthly);
+  });
+
+  it('pays a level lifelong pension from the pension factor', () => {
+    const j = computeJourney(big, 62, 3, { ...settings, form: 'annuity', pensionFactor: 30 });
+    expect(j.steps).toEqual([{ age: 65, monthly: 210 }]); // 70,000 € / 10,000 · 30 €
+    expect(j.totals.payouts).toBeCloseTo(210 * 12 * 20);
+    expect(j.totals.left).toBe(0);
+    expect(j.capital.filter((v) => v !== null)).toEqual([]);
+  });
 });

@@ -19,6 +19,7 @@ import { ClientsSection } from './ui/ClientsSection';
 import { DesignSection } from './ui/DesignSection';
 import { DocumentsView } from './ui/DocumentsView';
 import { JourneySection } from './ui/JourneySection';
+import { WithdrawalSection } from './ui/WithdrawalSection';
 import { OutputSection } from './ui/OutputSection';
 import { FolderSection } from './ui/FolderSection';
 import { HouseholdSection } from './ui/HouseholdSection';
@@ -83,8 +84,8 @@ export default function App() {
     [state.input, products, state.assumptions.depotFee],
   );
   const vm = useMemo(
-    () => buildViewModel(state.input, projection, theme, state.reportLang, state.yearIndex, state.real, state.output),
-    [state.input, projection, theme, state.reportLang, state.yearIndex, state.real, state.output],
+    () => buildViewModel(state.input, projection, theme, state.reportLang, state.yearIndex, state.real, state.output, state.withdrawal),
+    [state.input, projection, theme, state.reportLang, state.yearIndex, state.real, state.output, state.withdrawal],
   );
   const household = useMemo(
     () => (state.includeHousehold && hasHouseholdData(state.household) ? buildHouseholdView(state, vm) : undefined),
@@ -255,6 +256,15 @@ export default function App() {
             journey={state.output.journey}
             avds={vm.allPositions.filter((p) => p.kind === 'avd')}
             onChange={(journey) => update({ output: { ...state.output, journey } })}
+          />
+          <WithdrawalSection
+            t={t}
+            fmt={fmt}
+            w={state.withdrawal}
+            view={vm.withdrawal}
+            enabled={state.output.charts.withdrawal}
+            onEnable={(on) => update({ output: { ...state.output, charts: { ...state.output.charts, withdrawal: on } } })}
+            onChange={(withdrawal) => update({ withdrawal })}
           />
           <DesignSection t={t} theme={theme} themes={themes} onSelect={(id) => update({ themeId: id })} onSave={saveTheme} onDelete={deleteTheme} />
           </div>

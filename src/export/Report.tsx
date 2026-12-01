@@ -9,6 +9,7 @@ import { allocationOption, compositionOption, developmentOption, scenarioOption 
 import type { Advisor } from '../state';
 import { HouseholdBlock } from '../ui/HouseholdBlock';
 import { JourneyBlock } from '../ui/JourneyBlock';
+import { WithdrawalBlock } from '../ui/WithdrawalBlock';
 import { themeVars } from '../ui/themeVars';
 
 const print = { animation: false, compact: true };
@@ -205,6 +206,23 @@ export function Report({ vm, advisor, household }: { vm: ViewModel; advisor: Adv
         </section>
       )}
 
+      {/* Withdrawal plan */}
+      {vm.withdrawal && (
+        <section className="r-page">
+          <header className="r-head">
+            <div>
+              <div className="kicker">{t('reportKicker')}</div>
+              <h1>{t('withdrawalTitle')}</h1>
+            </div>
+            {vm.theme.logo && <img className="logo" src={vm.theme.logo} alt="" />}
+          </header>
+          <div className="r-card">
+            <WithdrawalBlock vm={vm} v={vm.withdrawal} print />
+          </div>
+          {footer(2 + (vm.journey ? 1 : 0))}
+        </section>
+      )}
+
       {/* Page 2 – development, scenarios, assumptions */}
       <section className="r-page">
         {charts.development && (
@@ -276,7 +294,7 @@ export function Report({ vm, advisor, household }: { vm: ViewModel; advisor: Adv
           {vm.real && t('reportRealNote', { inflation: fmt.pct(input.inflation) }) + ' '}
           {t('disclaimer')}
         </p>
-        {footer(vm.journey ? 3 : 2)}
+        {footer(2 + (vm.journey ? 1 : 0) + (vm.withdrawal ? 1 : 0))}
       </section>
     </div>
   );

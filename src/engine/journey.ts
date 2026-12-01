@@ -1,6 +1,10 @@
 // The money journey: saving phase from the projection, then the payout phase.
-// Payout rules follow the AVD payout plan: a lump sum at the start, then monthly payouts until
-// the end age; the amount is fixed at the start and recalculated every three years.
+// AVD payout options (Supermontag DB-NO4, AVD FAQ):
+//  - payout plan: lump sum (up to 30 %) at the start, then payouts until the end age (at least 85).
+//    The amount is set at the start with a calculation rate and recalculated every three years
+//    from the capital then left; whatever remains at the end age is paid out at once
+//    ("Restkapitalabfindung") and, on death, belongs to the heirs.
+//  - lifelong pension: lump sum, then a level pension for life from a pension factor.
 
 import { AVD_RULES } from './avd';
 import type { YearPoint } from './types';
@@ -8,8 +12,14 @@ import type { YearPoint } from './types';
 export interface JourneySettings {
   /** Share of the capital paid out at once when payouts start (AVD: up to 30 %). */
   lumpSum: number;
-  /** Return p.a. during the payout phase. */
+  /** Return p.a. the remaining capital earns during the payout phase. */
   payoutReturn: number;
+  /** Calculation rate used to set the payout amount at each recalculation; default = payoutReturn. */
+  calcRate?: number;
+  /** 'plan' = payout plan until the end age (default), 'annuity' = lifelong pension. */
+  form?: 'plan' | 'annuity';
+  /** Lifelong pension: monthly pension in € per 10,000 € capital (assumption). */
+  pensionFactor?: number;
   /** Payouts run until this age. */
   endAge: number;
   /** Planned start of payouts (AVD: 65 to 70). Default 65. */
@@ -23,16 +33,23 @@ export interface Journey {
   ages: number[];
   /** Saving phase (null during payout). */
   own: (number | null)[];
+  /** Base allowance incl. starter bonus (adults). */
   subsidy: (number | null)[];
+  /** Child bonus. */
+  childSubsidy: (number | null)[];
   growth: (number | null)[];
-  /** Remaining capital during payout (null while saving). */
+  /** Remaining capital during payout (null while saving, and for a lifelong pension). */
   capital: (number | null)[];
+  /** Paid out so far during payout, lump sum included (null while saving). */
+  paidOut: (number | null)[];
+  form: 'plan' | 'annuity';
   payoutAge: number;
   capitalAtStart: number;
   lumpSum: number;
   /** Monthly payout from each recalculation on. */
   steps: { age: number; monthly: number }[];
-  totals: { paidIn: number; subsidy: number; lumpSum: number; payouts: number; total: number; left: number };
+  /** left = capital remaining at the end age (payout plan: paid out then, belongs to the heirs on death). */
+  totals: { paidIn: number; subsidy: number; childSubsidy: number; lumpSum: number; payouts: number; total: number; left: number };
   /** Contributions ended before 65: the capital waits, unchanged, until payouts may start. */
   waitsForPayout: boolean;
   /** Payouts start later than the AVD allows. */
@@ -76,6 +93,7 @@ export function computeJourney(
   const ages: number[] = [];
   const own: (number | null)[] = [];
   const subsidy: (number | null)[] = [];
+  const childSubsidy: (number | null)[] = [];
   const growth: (number | null)[] = [];
   const capital: (number | null)[] = [];
 
@@ -83,7 +101,8 @@ export function computeJourney(
     const p = at(i);
     ages.push(age0 + i);
     own.push(deflate(p.paidIn, i));
-    subsidy.push(deflate(p.subsidy, i));
+    subsidy.push(deflate(p.subsidy - p.childSubsidy, i));
+    childSubsidy.push(deflate(p.childSubsidy, i));
     // costs can make the early growth slightly negative; the chart starts it at zero
     growth.push(deflate(Math.max(0, p.netValue - p.paidIn - p.subsidy), i));
     capital.push(null);
@@ -95,23 +114,43 @@ export function computeJourney(
   let c = capitalAtStart - lump;
   capital[payoutIdx] = deflate(c, payoutIdx);
 
+  const form = s.form ?? 'plan';
+  const calcRate = s.calcRate ?? s.payoutReturn;
+  const paidOut: (number | null)[] = ages.map(() => null);
+  paidOut[payoutIdx] = deflate(lump, payoutIdx);
+  if (form === 'annuity') capital[payoutIdx] = null;
+
   const steps: Journey['steps'] = [];
-  let annual = 0;
+  let annual = form === 'annuity' ? ((capitalAtStart - lump) / 10000) * (s.pensionFactor ?? 0) * 12 : 0;
+  if (form === 'annuity') {
+    steps.push({ age: payoutAge, monthly: deflate(annual, payoutIdx) / 12 });
+    c = 0; // the capital is converted into the pension
+  }
   let payouts = 0;
+  let paidDeflated = deflate(lump, payoutIdx);
   for (let age = payoutAge; age < endAge; age++) {
     const i = age - age0;
-    if ((age - payoutAge) % RECALC_YEARS === 0) {
-      annual = annualPayout(c, s.payoutReturn, endAge - age);
-      steps.push({ age, monthly: deflate(annual, i) / 12 });
+    let paid: number;
+    if (form === 'annuity') {
+      paid = annual;
+    } else {
+      if ((age - payoutAge) % RECALC_YEARS === 0) {
+        // set with the calculation rate from the capital left now, to use it up by the end age
+        annual = annualPayout(c, calcRate, endAge - age);
+        steps.push({ age, monthly: deflate(annual, i) / 12 });
+      }
+      paid = Math.min(annual, c);
+      c = (c - paid) * (1 + s.payoutReturn);
     }
-    const paid = Math.min(annual, c);
     payouts += deflate(paid, i);
-    c = (c - paid) * (1 + s.payoutReturn);
+    paidDeflated += deflate(paid, i);
     ages.push(age + 1);
     own.push(null);
     subsidy.push(null);
+    childSubsidy.push(null);
     growth.push(null);
-    capital.push(deflate(Math.max(c, 0), i + 1));
+    capital.push(form === 'annuity' ? null : deflate(Math.max(c, 0), i + 1));
+    paidOut.push(paidDeflated);
   }
 
   const left = Math.max(c, 0);
@@ -119,8 +158,11 @@ export function computeJourney(
     ages,
     own,
     subsidy,
+    childSubsidy,
     growth,
     capital,
+    paidOut,
+    form,
     payoutAge,
     capitalAtStart: deflate(capitalAtStart, payoutIdx),
     lumpSum: deflate(lump, payoutIdx),
@@ -128,9 +170,11 @@ export function computeJourney(
     totals: {
       paidIn: deflate(start.paidIn, payoutIdx),
       subsidy: deflate(start.subsidy, payoutIdx),
+      childSubsidy: deflate(start.childSubsidy, payoutIdx),
       lumpSum: deflate(lump, payoutIdx),
       payouts,
-      total: deflate(lump, payoutIdx) + payouts,
+      // the remainder at the end age is paid out then (Restkapitalabfindung)
+      total: deflate(lump, payoutIdx) + payouts + deflate(left, endAge - age0),
       left: deflate(left, endAge - age0),
     },
     waitsForPayout: payoutAge > contractEndAge,
